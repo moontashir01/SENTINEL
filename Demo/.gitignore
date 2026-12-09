@@ -1,0 +1,5 @@
+# TLS private keys and certificates: generate locally, never commit
+*.key
+*.crt
+# MediaMTX binary: download from https://github.com/bluenviron/mediamtx/releases
+mediamtx.exe

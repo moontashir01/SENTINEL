@@ -1,0 +1,64 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SENTINEL VR</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:sans-serif}
+#eyes{display:flex;position:absolute;left:0;top:0;transform-origin:0 0}
+.eye{position:relative;width:50%;height:100%;overflow:hidden}
+.eye video{width:100%;height:100%;object-fit:cover}
+.hud{position:absolute;left:14%;bottom:18%;color:#7CFC9A;font-size:14px;text-shadow:0 0 3px #000}
+#tap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;background:rgba(0,0,0,.6)}
+</style></head><body>
+<div id="eyes">
+ <div class="eye"><video id="v1" autoplay playsinline muted></video><div class="hud" id="h1"></div></div>
+ <div class="eye"><video id="v2" autoplay playsinline muted></video><div class="hud" id="h2"></div></div>
+</div>
+<div id="tap">Tap to start the VR view<br><small>Hold the phone sideways. Upside down? Double-tap to flip.</small></div>
+<script>
+const WHEP = `https://${location.hostname}:8889/cam/whep`;
+const v1 = document.getElementById('v1'), v2 = document.getElementById('v2');
+const hud = t => { h1.textContent = t; h2.textContent = t; };
+// Always show the two eyes in landscape, even when the phone reports portrait.
+const eyes = document.getElementById('eyes');
+let flip = 1;
+function layout() {
+  const W = innerWidth, H = innerHeight, portrait = H > W;
+  eyes.style.width = (portrait ? H : W) + 'px'; eyes.style.height = (portrait ? W : H) + 'px';
+  eyes.style.transform = !portrait ? 'none' : flip > 0 ? `translateX(${W}px) rotate(90deg)` : `translateY(${H}px) rotate(-90deg)`;
+}
+addEventListener('resize', layout); addEventListener('orientationchange', () => setTimeout(layout, 200)); layout();
+let lastTap = 0;
+addEventListener('touchend', () => { const n = Date.now(); if (n - lastTap < 350) { flip = -flip; layout(); } lastTap = n; });
+addEventListener('dblclick', () => { flip = -flip; layout(); });
+
+async function play() {
+  const pc = new RTCPeerConnection();
+  pc.addTransceiver('video', {direction: 'recvonly'});
+  pc.addTransceiver('audio', {direction: 'recvonly'});
+  const stream = new MediaStream();
+  pc.ontrack = e => { stream.addTrack(e.track); v1.srcObject = stream; v2.srcObject = stream; };
+  pc.onconnectionstatechange = () => {
+    hud('LINK ' + pc.connectionState.toUpperCase());
+    if (['failed', 'disconnected'].includes(pc.connectionState)) { pc.close(); setTimeout(play, 2000); }
+  };
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(r => { if (pc.iceGatheringState === 'complete') r();
+    pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && r(); setTimeout(r, 2000); });
+  try {
+    const res = await fetch(WHEP, {method: 'POST', headers: {'Content-Type': 'application/sdp'}, body: pc.localDescription.sdp});
+    if (!res.ok) throw new Error(res.status);
+    await pc.setRemoteDescription({type: 'answer', sdp: await res.text()});
+  } catch (e) { hud('NO STREAM'); pc.close(); setTimeout(play, 3000); }
+}
+
+tap.onclick = async () => {
+  tap.remove();
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('landscape'); } catch (e) {}
+  try { await navigator.wakeLock.request('screen'); } catch (e) {}
+  v1.muted = false;
+  v1.play(); v2.play();
+  play();
+};
+</script></body></html>

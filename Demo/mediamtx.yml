@@ -1,0 +1,12 @@
+# SENTINEL demo settings for MediaMTX (laptop: moontashir.tail9fda8f.ts.net)
+# Keep this file when you unzip MediaMTX: do not let the zip overwrite it.
+# Any setting not listed here uses MediaMTX's default.
+
+webrtcEncryption: yes
+webrtcServerKey: server.key
+webrtcServerCert: server.crt
+webrtcLocalUDPAddress: :8189
+webrtcAdditionalHosts: [100.80.251.88]
+
+paths:
+  cam:
